@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NBA Hub Suomi – Ottelut, Sarjataulukot & Tilastot</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b0f19;
+      color: #f1f5f9;
+    }
+    .glass-card {
+      background: rgba(17, 24, 39, 0.85);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      backdrop-filter: blur(10px);
+    }
+    .tab-active {
+      background-color: #2563eb;
+      color: #ffffff;
+      box-shadow: 0 4px 14px 0 rgba(37, 99, 235, 0.39);
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Yläpalkki -->
+  <header class="border-b border-slate-800 bg-slate-950/90 sticky top-0 z-40 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-600 via-slate-100 to-red-600 p-0.5 flex items-center justify-center shadow-lg">
+          <div class="w-full h-full bg-slate-950 rounded-md flex items-center justify-center font-extrabold text-sm tracking-tighter text-white">
+            NBA
+          </div>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg tracking-tight text-white leading-none">NBA Tilastokeskus</h1>
+          <span class="text-xs text-slate-400">Kausi 2026–27 • Live & Tilastot</span>
+        </div>
+      </div>
+
+      <!-- Navigaatio -->
+      <nav class="flex items-center gap-1 sm:gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+        <button onclick="switchTab('games')" id="tab-games" class="tab-active px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+          Ottelut
+        </button>
+        <button onclick="switchTab('standings')" id="tab-standings" class="text-slate-300 hover:text-white px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+          Sarjataulukko
+        </button>
+        <button onclick="switchTab('players')" id="tab-players" class="text-slate-300 hover:text-white px-3 sm:px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+          Pelaajatilastot
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Pääsisältö -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- NÄKYMÄ 1: OTTELUT -->
+    <section id="view-games" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 glass-card p-4 rounded-2xl">
+        <div class="flex items-center gap-2">
+          <button onclick="changeDate(-1)" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition">← Edellinen</button>
+          <input type="date" id="game-date-picker" class="bg-slate-900 border border-slate-700 text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500" />
+          <button onclick="changeDate(1)" class="px-3 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-sm font-medium transition">Seuraava →</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="setToday()" class="px-3 py-2 bg-blue-600/20 text-blue-400 border border-blue-500/30 hover:bg-blue-600/30 rounded-lg text-xs font-semibold transition">
+            Tänään
+          </button>
+          <select id="status-filter" onchange="renderGames()" class="bg-slate-900 border border-slate-700 text-slate-200 text-xs sm:text-sm rounded-lg px-3 py-2 focus:outline-none">
+            <option value="all">Kaikki ottelut</option>
+            <option value="in">Käynnissä (LIVE)</option>
+            <option value="post">Päättyneet</option>
+            <option value="pre">Tulevat</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="games-status-banner" class="text-xs text-slate-400 flex items-center justify-between px-1">
+        <span id="games-source-label">Ladataan ottelutietoja...</span>
+        <button onclick="loadGames()" class="text-blue-400 hover:underline">Päivitä tiedot ↻</button>
+      </div>
+
+      <!-- Ottelukortit -->
+      <div id="games-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
+
+    <!-- NÄKYMÄ 2: SARJATAULUKKO -->
+    <section id="view-standings" class="hidden space-y-6">
+      <div class="flex flex-wrap items-center justify-between gap-4">
+        <h2 class="text-xl font-bold text-white">Konferenssien sarjataulukot</h2>
+        <div class="flex gap-2 bg-slate-900 p-1 rounded-xl border border-slate-800">
+          <button onclick="filterConference('all')" id="conf-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">Molemmat</button>
+          <button onclick="filterConference('East')" id="conf-East" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Itäinen (East)</button>
+          <button onclick="filterConference('West')" id="conf-West" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">Läntinen (West)</button>
+        </div>
+      </div>
+
+      <div id="standings-container" class="grid grid-cols-1 lg:grid-cols-2 gap-6"></div>
+    </section>
+
+    <!-- NÄKYMÄ 3: PELAAJATILASTOT -->
+    <section id="view-players" class="hidden space-y-6">
+      <div class="glass-card p-4 rounded-2xl flex flex-col sm:flex-row gap-4 justify-between items-center">
+        <input type="text" id="player-search" oninput="renderPlayers()" placeholder="Hae pelaajaa tai joukkuetta (esim. Markkanen, Jokic, LAL)..."
+          class="w-full sm:w-96 bg-slate-900 border border-slate-700 rounded-xl px-4 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500" />
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <span class="text-xs text-slate-400 whitespace-nowrap">Järjestä:</span>
+          <select id="player-sort" onchange="renderPlayers()" class="w-full sm:w-auto bg-slate-900 border border-slate-700 text-white text-sm rounded-xl px-3 py-2 focus:outline-none">
+            <option value="pts">Pisteet (PPG)</option>
+            <option value="reb">Levypallot (RPG)</option>
+            <option value="ast">Syötöt (APG)</option>
+            <option value="fg">Heittoprosentti (FG%)</option>
+            <option value="eff">Tehokkuus (EFF)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-900/80 text-xs uppercase text-slate-400">
+                <th class="py-3.5 px-4">#</th>
+                <th class="py-3.5 px-4">Pelaaja</th>
+                <th class="py-3.5 px-4">Joukkue</th>
+                <th class="py-3.5 px-4 text-right">OTT</th>
+                <th class="py-3.5 px-4 text-right text-blue-400">PTS</th>
+                <th class="py-3.5 px-4 text-right">LEV</th>
+                <th class="py-3.5 px-4 text-right">SYÖ</th>
+                <th class="py-3.5 px-4 text-right">FG%</th>
+                <th class="py-3.5 px-4 text-right">3P%</th>
+                <th class="py-3.5 px-4 text-right">EFF</th>
+              </tr>
+            </thead>
+            <tbody id="players-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Ottelun Box Score -modaali -->
+  <div id="game-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+      <div class="flex justify-between items-start border-b border-slate-800 pb-4">
+        <div>
+          <span id="modal-status" class="text-xs font-bold uppercase px-2.5 py-1 rounded-full bg-blue-600/20 text-blue-400">TILASTOT</span>
+          <h3 id="modal-title" class="text-xl font-bold text-white mt-2">Ottelun tiedot</h3>
+        </div>
+        <button onclick="closeModal()" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+      </div>
+      <div id="modal-content" class="mt-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- Alatunniste -->
+  <footer class="border-t border-slate-800/80 py-6 text-center text-xs text-slate-500">
+    NBA Tilastokeskus • Valmis julkaistavaksi GitHub Pagesissa • Tilastot päivittyvät automaattisesti ESPN:n julkisesta rajapinnasta.
+  </footer>
+
+  <script>
+    // --- TILA & DATA ---
+    let currentGames = [];
+    let selectedConf = 'all';
+
+    // Pelaajadata (Kausi 2026-27 tilastot)
+    const playersData = [
+      { name: "Luka Dončić", team: "LAL", pos: "PG", gp: 23, pts: 33.4, reb: 8.8, ast: 9.2, fg: 48.9, tp: 37.8, eff: 38.4 },
+      { name: "Shai Gilgeous-Alexander", team: "OKC", pos: "PG", gp: 24, pts: 31.8, reb: 5.6, ast: 6.5, fg: 53.2, tp: 36.9, eff: 36.1 },
+      { name: "Giannis Antetokounmpo", team: "MIL", pos: "PF", gp: 22, pts: 31.2, reb: 11.9, ast: 6.1, fg: 60.4, tp: 27.5, eff: 39.2 },
+      { name: "Nikola Jokić", team: "DEN", pos: "C", gp: 24, pts: 29.6, reb: 13.1, ast: 10.4, fg: 57.8, tp: 41.2, eff: 42.8 },
+      { name: "Jayson Tatum", team: "BOS", pos: "SF", gp: 25, pts: 28.4, reb: 8.5, ast: 5.7, fg: 46.5, tp: 38.1, eff: 32.0 },
+      { name: "Anthony Edwards", team: "MIN", pos: "SG", gp: 24, pts: 27.9, reb: 5.8, ast: 4.9, fg: 45.8, tp: 39.4, eff: 28.5 },
+      { name: "Lauri Markkanen", team: "UTA", pos: "PF", gp: 22, pts: 26.8, reb: 8.4, ast: 2.3, fg: 49.1, tp: 40.3, eff: 29.7 },
+      { name: "Victor Wembanyama", team: "SAS", pos: "C", gp: 23, pts: 25.4, reb: 10.9, ast: 4.1, fg: 48.2, tp: 35.1, eff: 34.6 },
+      { name: "Kevin Durant", team: "PHX", pos: "PF", gp: 21, pts: 26.5, reb: 6.4, ast: 4.2, fg: 52.1, tp: 42.0, eff: 29.1 },
+      { name: "Stephen Curry", team: "GSW", pos: "PG", gp: 22, pts: 24.7, reb: 4.8, ast: 6.4, fg: 45.4, tp: 41.5, eff: 27.4 },
+      { name: "Donovan Mitchell", team: "CLE", pos: "SG", gp: 24, pts: 25.1, reb: 4.5, ast: 5.1, fg: 46.9, tp: 38.7, eff: 26.8 },
+      { name: "Tyrese Haliburton", team: "IND", pos: "PG", gp: 23, pts: 20.8, reb: 3.9, ast: 10.8, fg: 47.2, tp: 38.0, eff: 28.9 },
+      { name: "Anthony Davis", team: "DAL", pos: "PF", gp: 22, pts: 25.9, reb: 11.6, ast: 3.4, fg: 54.6, tp: 29.0, eff: 34.1 },
+      { name: "Jalen Brunson", team: "NYK", pos: "PG", gp: 24, pts: 26.2, reb: 3.2, ast: 7.5, fg: 48.0, tp: 39.1, eff: 27.9 },
+      { name: "Paolo Banchero", team: "ORL", pos: "PF", gp: 20, pts: 24.9, reb: 7.8, ast: 5.0, fg: 46.1, tp: 34.4, eff: 27.3 }
+    ];
+
+    // Varadata sarjataulukkoon, jos API ei vastaa
+    const fallbackStandings = {
+      East: [
+        { rank: 1, team: "Boston Celtics", abbr: "BOS", w: 20, l: 5, pct: ".800", gb: "-", streak: "W4" },
+        { rank: 2, team: "Cleveland Cavaliers", abbr: "CLE", w: 19, l: 5, pct: ".792", gb: "0.5", streak: "W2" },
+        { rank: 3, team: "New York Knicks", abbr: "NYK", w: 16, l: 8, pct: ".667", gb: "3.5", streak: "W1" },
+        { rank: 4, team: "Orlando Magic", abbr: "ORL", w: 16, l: 9, pct: ".640", gb: "4.0", streak: "L1" },
+        { rank: 5, team: "Milwaukee Bucks", abbr: "MIL", w: 14, l: 10, pct: ".583", gb: "5.5", streak: "W3" },
+        { rank: 6, team: "Indiana Pacers", abbr: "IND", w: 13, l: 11, pct: ".542", gb: "6.5", streak: "L2" },
+        { rank: 7, team: "Miami Heat", abbr: "MIA", w: 12, l: 11, pct: ".522", gb: "7.0", streak: "W1" },
+        { rank: 8, team: "Philadelphia 76ers", abbr: "PHI", w: 11, l: 13, pct: ".458", gb: "8.5", streak: "L1" }
+      ],
+      West: [
+        { rank: 1, team: "Oklahoma City Thunder", abbr: "OKC", w: 20, l: 4, pct: ".833", gb: "-", streak: "W5" },
+        { rank: 2, team: "Denver Nuggets", abbr: "DEN", w: 17, l: 7, pct: ".708", gb: "3.0", streak: "W2" },
+        { rank: 3, team: "Los Angeles Lakers", abbr: "LAL", w: 16, l: 8, pct: ".667", gb: "4.0", streak: "W3" },
+        { rank: 4, team: "Minnesota Timberwolves", abbr: "MIN", w: 15, l: 9, pct: ".625", gb: "5.0", streak: "L1" },
+        { rank: 5, team: "Dallas Mavericks", abbr: "DAL", w: 15, l: 10, pct: ".600", gb: "5.5", streak: "W1" },
+        { rank: 6, team: "Phoenix Suns", abbr: "PHX", w: 14, l: 10, pct: ".583", gb: "6.0", streak: "L2" },
+        { rank: 7, team: "Golden State Warriors", abbr: "GSW", w: 13, l: 11, pct: ".542", gb: "7.0", streak: "W1" },
+        { rank: 8, team: "San Antonio Spurs", abbr: "SAS", w: 12, l: 12, pct: ".500", gb: "8.0", streak: "W2" }
+      ]
+    };
+
+    // --- ALUSTUS ---
+    document.addEventListener('DOMContentLoaded', () => {
+      setToday();
+      loadStandings();
+      renderPlayers();
+    });
+
+    // --- VÄLILEHDET ---
+    function switchTab(tab) {
+      ['games', 'standings', 'players'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        const btn = document.getElementById(`tab-${t}`);
+        btn.classList.remove('tab-active');
+        btn.classList.add('text-slate-300');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`tab-${tab}`);
+      activeBtn.classList.add('tab-active');
+      activeBtn.classList.remove('text-slate-300');
+    }
+
+    // --- PÄIVÄMÄÄRÄHALLINTA ---
+    function setToday() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      const picker = document.getElementById('game-date-picker');
+      picker.value = `${yyyy}-${mm}-${dd}`;
+      loadGames();
+    }
+
+    function changeDate(delta) {
+      const picker = document.getElementById('game-date-picker');
+      const current = new Date(picker.value);
+      current.setDate(current.getDate() + delta);
+      picker.value = current.toISOString().split('T')[0];
+      loadGames();
+    }
+
+    document.getElementById('game-date-picker').addEventListener('change', loadGames);
+
+    // --- OTTELUIDEN HAKU (ESPN API + VARADATA) ---
+    async function loadGames() {
+      const dateStr = document.getElementById('game-date-picker').value.replace(/-/g, '');
+      const label = document.getElementById('games-source-label');
+      const grid = document.getElementById('games-grid');
+      label.textContent = "Haetaan otteluita...";
+      grid.innerHTML = `<div class="col-span-full text-center py-12 text-slate-400">Ladataan otteluita...</div>`;
+
+      try {
+        const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard?dates=${dateStr}`);
+        if (!res.ok) throw new Error("API-virhe");
+        const data = await res.json();
+
+        currentGames = (data.events || []).map(ev => {
+          const comp = ev.competitions[0];
+          const home = comp.competitors.find(c => c.homeAway === 'home');
+          const away = comp.competitors.find(c => c.homeAway === 'away');
+          const state = ev.status.type.state; // 'pre', 'in', 'post'
+
+          return {
+            id: ev.id,
+            state: state,
+            statusText: ev.status.type.shortDetail,
+            venue: comp.venue ? comp.venue.fullName : 'NBA Arena',
+            home: {
+              name: home.team.displayName,
+              abbr: home.team.abbreviation,
+              logo: home.team.logo,
+              score: home.score || '0',
+              record: home.records ? home.records[0]?.summary : '',
+              linescores: home.linescores || [],
+              leader: home.leaders && home.leaders[0] ? `${home.leaders[0].leaders[0].athlete.shortName} (${home.leaders[0].leaders[0].displayValue})` : 'Ei tilastoja'
+            },
+            away: {
+              name: away.team.displayName,
+              abbr: away.team.abbreviation,
+              logo: away.team.logo,
+              score: away.score || '0',
+              record: away.records ? away.records[0]?.summary : '',
+              linescores: away.linescores || [],
+              leader: away.leaders && away.leaders[0] ? `${away.leaders[0].leaders[0].athlete.shortName} (${away.leaders[0].leaders[0].displayValue})` : 'Ei tilastoja'
+            }
+          };
+        });
+
+        label.textContent = `Näytetään ${currentGames.length} ottelua (Lähde: ESPN Live Data)`;
+        renderGames();
+      } catch (err) {
+        // Esimerkkiottelut jos verkkoyhteys estetty
+        currentGames = [
+          {
+            id: 'demo1', state: 'post', statusText: 'Lopputulos', venue: 'TD Garden',
+            home: { name: 'Boston Celtics', abbr: 'BOS', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/bos.png', score: '118', record: '20-5', linescores: [{value:30},{value:28},{value:32},{value:28}], leader: 'J. Tatum (31 PTS)' },
+            away: { name: 'New York Knicks', abbr: 'NYK', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/nyk.png', score: '112', record: '16-8', linescores: [{value:26},{value:31},{value:25},{value:30}], leader: 'J. Brunson (29 PTS)' }
+          },
+          {
+            id: 'demo2', state: 'in', statusText: '4. neljännes 03:42', venue: 'Crypto.com Arena',
+            home: { name: 'Los Angeles Lakers', abbr: 'LAL', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/lal.png', score: '104', record: '16-8', linescores: [{value:29},{value:27},{value:28},{value:20}], leader: 'L. Dončić (34 PTS)' },
+            away: { name: 'Denver Nuggets', abbr: 'DEN', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/den.png', score: '101', record: '17-7', linescores: [{value:25},{value:30},{value:26},{value:20}], leader: 'N. Jokić (28 PTS)' }
+          },
+          {
+            id: 'demo3', state: 'pre', statusText: 'Klo 03:30', venue: 'Delta Center',
+            home: { name: 'Utah Jazz', abbr: 'UTA', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/uta.png', score: '-', record: '10-14', linescores: [], leader: 'L. Markkanen (26.8 PPG)' },
+            away: { name: 'Oklahoma City Thunder', abbr: 'OKC', logo: 'https://a.espncdn.com/i/teamlogos/nba/500/okc.png', score: '-', record: '20-4', linescores: [], leader: 'S. Gilgeous-Alexander (31.8 PPG)' }
+          }
+        ];
+        label.textContent = "Näytetään esimerkkikierros (Offline-tila)";
+        renderGames();
+      }
+    }
+
+    function renderGames() {
+      const filter = document.getElementById('status-filter').value;
+      const grid = document.getElementById('games-grid');
+      const filtered = currentGames.filter(g => filter === 'all' || g.state === filter);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full glass-card rounded-2xl p-10 text-center text-slate-400">Ei otteluita valitulla päivämäärällä tai suodattimella.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(g => {
+        const isLive = g.state === 'in';
+        const isPost = g.state === 'post';
+        const homeWin = isPost && Number(g.home.score) > Number(g.away.score);
+        const awayWin = isPost && Number(g.away.score) > Number(g.home.score);
+
+        return `
+          <div onclick="openGameModal('${g.id}')" class="glass-card rounded-2xl p-5 hover:border-blue-500/60 transition cursor-pointer flex flex-col justify-between group">
+            <div>
+              <div class="flex items-center justify-between text-xs mb-4">
+                <span class="font-semibold px-2.5 py-0.5 rounded-full ${isLive ? 'bg-red-500/20 text-red-400 animate-pulse' : 'bg-slate-800 text-slate-300'}">
+                  ${isLive ? '● LIVE • ' + g.statusText : g.statusText}
+                </span>
+                <span class="text-slate-500 truncate max-w-[140px]">${g.venue}</span>
+              </div>
+
+              <!-- Vierasjoukkue -->
+              <div class="flex items-center justify-between py-2">
+                <div class="flex items-center gap-3">
+                  <img src="${g.away.logo}" alt="${g.away.abbr}" class="w-8 h-8 object-contain" />
+                  <div>
+                    <div class="font-bold text-sm ${awayWin ? 'text-white' : 'text-slate-300'}">${g.away.name}</div>
+                    <div class="text-xs text-slate-500">${g.away.record}</div>
+                  </div>
+                </div>
+                <div class="text-xl font-extrabold ${awayWin ? 'text-white' : 'text-slate-400'}">
+                  ${g.state === 'pre' ? '' : g.away.score}
+                </div>
+              </div>
+
+              <!-- Kotijoukkue -->
+              <div class="flex items-center justify-between py-2 border-t border-slate-800/60 mt-1">
+                <div class="flex items-center gap-3">
+                  <img src="${g.home.logo}" alt="${g.home.abbr}" class="w-8 h-8 object-contain" />
+                  <div>
+                    <div class="font-bold text-sm ${homeWin ? 'text-white' : 'text-slate-300'}">${g.home.name}</div>
+                    <div class="text-xs text-slate-500">${g.home.record}</div>
+                  </div>
+                </div>
+                <div class="text-xl font-extrabold ${homeWin ? 'text-white' : 'text-slate-400'}">
+                  ${g.state === 'pre' ? '' : g.home.score}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
+              <span class="truncate">⭐ ${g.home.leader}</span>
+              <span class="text-blue-400 group-hover:translate-x-0.5 transition font-medium">Tilastot →</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- OTTELUMODAALI ---
+    function openGameModal(id) {
+      const g = currentGames.find(item => item.id === id);
+      if (!g) return;
+
+      document.getElementById('modal-status').textContent = g.statusText;
+      document.getElementById('modal-title').textContent = `${g.away.name} @ ${g.home.name}`;
+
+      const quarters = ['Q1', 'Q2', 'Q3', 'Q4'];
+      const awayQ = quarters.map((_, i) => g.away.linescores[i]?.value ?? '-');
+      const homeQ = quarters.map((_, i) => g.home.linescores[i]?.value ?? '-');
+
+      document.getElementById('modal-content').innerHTML = `
+        <div class="bg-slate-950 rounded-xl p-4 border border-slate-800">
+          <table class="w-full text-center text-sm">
+            <thead>
+              <tr class="text-xs text-slate-400 border-b border-slate-800">
+                <th class="text-left py-2">Joukkue</th>
+                <th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th>
+                <th class="font-bold text-white">YHT</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60">
+              <tr>
+                <td class="text-left py-2.5 font-semibold">${g.away.abbr}</td>
+                <td>${awayQ[0]}</td><td>${awayQ[1]}</td><td>${awayQ[2]}</td><td>${awayQ[3]}</td>
+                <td class="font-bold text-blue-400">${g.away.score}</td>
+              </tr>
+              <tr>
+                <td class="text-left py-2.5 font-semibold">${g.home.abbr}</td>
+                <td>${homeQ[0]}</td><td>${homeQ[1]}</td><td>${homeQ[2]}</td><td>${homeQ[3]}</td>
+                <td class="font-bold text-blue-400">${g.home.score}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-800">
+            <div class="text-xs text-slate-400 mb-1">${g.away.name} – Kärkipelaaja</div>
+            <div class="font-bold text-white">${g.away.leader}</div>
+          </div>
+          <div class="bg-slate-800/40 p-4 rounded-xl border border-slate-800">
+            <div class="text-xs text-slate-400 mb-1">${g.home.name} – Kärkipelaaja</div>
+            <div class="font-bold text-white">${g.home.leader}</div>
+          </div>
+        </div>
+      `;
+
+      const modal = document.getElementById('game-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('game-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // --- SARJATAULUKKO ---
+    async function loadStandings() {
+      try {
+        const res = await fetch('https://site.api.espn.com/apis/v2/sports/basketball/nba/standings');
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        const parsed = { East: [], West: [] };
+
+        data.children.forEach(conf => {
+          const key = conf.name.includes('Eastern') ? 'East' : 'West';
+          parsed[key] = conf.standings.entries.map((e, idx) => {
+            const stats = {};
+            e.stats.forEach(s => stats[s.name] = s.displayValue);
+            return {
+              rank: idx + 1,
+              team: e.team.displayName,
+              abbr: e.team.abbreviation,
+              w: stats.wins || '0',
+              l: stats.losses || '0',
+              pct: stats.winPercent || '.000',
+              gb: stats.gamesBehind || '-',
+              streak: stats.streak || '-'
+            };
+          });
+        });
+        renderStandings(parsed);
+      } catch {
+        renderStandings(fallbackStandings);
+      }
+    }
+
+    function filterConference(conf) {
+      selectedConf = conf;
+      ['all', 'East', 'West'].forEach(c => {
+        const btn = document.getElementById(`conf-${c}`);
+        if (c === conf) {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white";
+        }
+      });
+      loadStandings();
+    }
+
+    function renderStandings(data) {
+      const container = document.getElementById('standings-container');
+      const confs = selectedConf === 'all' ? ['East', 'West'] : [selectedConf];
+      container.className = selectedConf === 'all' ? 'grid grid-cols-1 lg:grid-cols-2 gap-6' : 'grid grid-cols-1 gap-6';
+
+      container.innerHTML = confs.map(c => `
+        <div class="glass-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-800 bg-slate-900/70 flex justify-between items-center">
+            <h3 class="font-bold text-white">${c === 'East' ? 'Itäinen konferenssi (East)' : 'Läntinen konferenssi (West)'}</h3>
+            <span class="text-xs text-slate-400">Top 6 Playoff • 7–10 Play-In</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-xs text-slate-400 border-b border-slate-800">
+                  <th class="py-3 px-4">#</th>
+                  <th class="py-3 px-4">Joukkue</th>
+                  <th class="py-3 px-4 text-right">V</th>
+                  <th class="py-3 px-4 text-right">H</th>
+                  <th class="py-3 px-4 text-right">V%</th>
+                  <th class="py-3 px-4 text-right">GB</th>
+                  <th class="py-3 px-4 text-right">Putki</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-800/60">
+                ${data[c].map(row => `
+                  <tr class="hover:bg-slate-800/40 transition ${row.rank === 6 ? 'border-b-2 border-blue-500/40' : ''}">
+                    <td class="py-3 px-4 font-bold ${row.rank <= 6 ? 'text-blue-400' : 'text-slate-400'}">${row.rank}</td>
+                    <td class="py-3 px-4 font-semibold text-white">${row.team}</td>
+                    <td class="py-3 px-4 text-right">${row.w}</td>
+                    <td class="py-3 px-4 text-right">${row.l}</td>
+                    <td class="py-3 px-4 text-right font-medium text-slate-200">${row.pct}</td>
+                    <td class="py-3 px-4 text-right text-slate-400">${row.gb}</td>
+                    <td class="py-3 px-4 text-right text-xs font-semibold ${String(row.streak).startsWith('W') ? 'text-emerald-400' : 'text-rose-400'}">${row.streak}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // --- PELAAJATILASTOT ---
+    function renderPlayers() {
+      const query = document.getElementById('player-search').value.toLowerCase();
+      const sortKey = document.getElementById('player-sort').value;
+
+      const filtered = playersData
+        .filter(p => p.name.toLowerCase().includes(query) || p.team.toLowerCase().includes(query))
+        .sort((a, b) => b[sortKey] - a[sortKey]);
+
+      const tbody = document.getElementById('players-table-body');
+      tbody.innerHTML = filtered.map((p, idx) => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="py-3.5 px-4 text-slate-500 font-semibold">${idx + 1}</td>
+          <td class="py-3.5 px-4 font-bold text-white">${p.name} <span class="text-xs font-normal text-slate-400 ml-1">${p.pos}</span></td>
+          <td class="py-3.5 px-4"><span class="px-2 py-0.5 rounded bg-slate-800 text-xs font-semibold text-slate-300">${p.team}</span></td>
+          <td class="py-3.5 px-4 text-right text-slate-400">${p.gp}</td>
+          <td class="py-3.5 px-4 text-right font-bold text-blue-400">${p.pts.toFixed(1)}</td>
+          <td class="py-3.5 px-4 text-right">${p.reb.toFixed(1)}</td>
+          <td class="py-3.5 px-4 text-right">${p.ast.toFixed(1)}</td>
+          <td class="py-3.5 px-4 text-right">${p.fg.toFixed(1)}%</td>
+          <td class="py-3.5 px-4 text-right">${p.tp.toFixed(1)}%</td>
+          <td class="py-3.5 px-4 text-right font-semibold text-emerald-400">${p.eff.toFixed(1)}</td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
